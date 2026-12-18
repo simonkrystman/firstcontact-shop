@@ -1,0 +1,26 @@
+# Hostinger Docker Manager project: firstcontact-shop (separate from firstcontact-book)
+# Values in ${...} are typed into the project's settings. Never put them in this file.
+services:
+  shop:
+    build: https://github.com/simonkrystman/firstcontact-shop.git#main
+    restart: always
+    environment:
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      BREVO_API_KEY: ${BREVO_API_KEY}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+      R2_BUCKET: ${R2_BUCKET}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - data:/data
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.firstcontact-shop.rule: Host(`firstcontact.12ronnies.com`) && PathPrefix(`/shop`)
+      traefik.http.routers.firstcontact-shop.entrypoints: websecure
+      traefik.http.routers.firstcontact-shop.tls.certresolver: letsencrypt
+      traefik.http.services.firstcontact-shop.loadbalancer.server.port: "8000"
+volumes:
+  data:
+    name: firstcontact-shop-data
