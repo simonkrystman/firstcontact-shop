@@ -107,6 +107,72 @@ class Shop(unittest.TestCase):
     def link(self, order):
         return "/shop/d/" + order["token"]
 
+    def free(self, name="Jo <Reader>", to="", **files):
+        auth = {"Authorization": "Basic " + base64.b64encode(b"a:unit-test-password").decode()}
+        form = {"csrf": app.csrf(), "action": "free", "name": name, "to": to}
+        form.update(files or {"audio": "yes"})
+        status, _, body = self.call("/shop/admin", form, auth)
+        self.assertEqual(status, 200)
+        rows = app.query("SELECT * FROM orders WHERE free=1 ORDER BY rowid DESC")
+        return (rows[0] if rows else None), body
+
+    def test_free_copy_for_whatsapp(self):
+        order, body = self.free()
+        self.assertEqual(self.mail, [])
+        self.assertIn("https://wa.me/?text=", body)
+        self.assertNotIn("<Reader>", body)
+        self.assertGreater(order["expires_at"], time.time() + 29 * 86400)
+        status, _, page = self.call(self.link(order))
+        self.assertEqual(status, 200)
+        self.assertIn('id="player"', page)
+        self.assertNotIn("Download the ebook", page)
+        self.assertEqual(self.call(self.link(order), {"file": "ebook"})[0], 404)
+
+    def test_free_copy_needs_a_name_and_a_file(self):
+        self.assertIsNone(self.free(name=" ")[0])
+        self.assertIsNone(self.free(audio="no")[0])
+        self.assertEqual(self.call("/shop/admin", {"action": "free", "name": "x", "audio": "yes"})[0], 401)
+
+    def test_free_copy_by_email_with_ebook(self):
+        order, _ = self.free(to="friend@example.test", audio="yes", ebook="yes")
+        self.assertEqual(self.mail[0][0], "friend@example.test")
+        self.assertIn("free copy", self.mail[0][2])
+        self.assertNotIn("GBP", self.mail[0][2])
+        status, headers, _ = self.call(self.link(order), {"file": "ebook"})
+        self.assertEqual(status, 303)
+        self.assertIn("First_Contact_Ebook.epub", headers["Location"])
+        fresh = app.order_by("id", order["id"])
+        self.assertEqual((fresh["ebook_used"], fresh["downloads_used"]), (1, 0))
+
+    def test_listening_does_not_count_and_stops_when_switched_off(self):
+        session, order = self.bought()
+        for _ in range(8):
+            status, headers, _ = self.call("/shop/a/" + order["token"])
+            self.assertEqual(status, 302)
+        self.assertIn("response-content-disposition=inline", headers["Location"])
+        self.assertIn("X-Amz-Expires=21600", headers["Location"])
+        self.assertEqual(self.order(session)["downloads_used"], 0)
+        app.revoke(order["id"], "test")
+        self.assertEqual(self.call("/shop/a/" + order["token"])[0], 404)
+
+    def test_no_listening_on_an_ebook_only_copy(self):
+        order, _ = self.free(ebook="yes")
+        self.assertEqual(self.call("/shop/a/" + order["token"])[0], 404)
+        self.assertNotIn('id="player"', self.call(self.link(order))[2])
+
+    def test_old_records_are_kept_when_columns_are_added(self):
+        os.environ["DB_PATH"] = self.tmp.name + "/old.db"
+        app.execute("""CREATE TABLE orders (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending', consent_at INTEGER, consent_version TEXT, session_id TEXT,
+            payment_intent TEXT, email TEXT, paid_at INTEGER, token TEXT UNIQUE, expires_at INTEGER,
+            downloads_used INTEGER NOT NULL DEFAULT 0, last_download_at INTEGER, emailed_at INTEGER, note TEXT)""")
+        app.execute("INSERT INTO orders (id, created_at, status, paid_at, token, expires_at) VALUES "
+                    "('old', 1, 'paid', 1, 'oldtoken', ?)", (int(time.time()) + 100,))
+        app.init_db()
+        app.init_db()
+        self.assertEqual(self.call("/shop/d/oldtoken", {})[0], 303)
+        self.assertEqual(app.order_by("id", "old")["items"], "audio")
+
     # tests
     def test_consent_is_required(self):
         self.assertEqual(self.call("/shop/checkout", {})[0], 400)
