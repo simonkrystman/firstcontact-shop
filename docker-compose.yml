@@ -1,7 +1,19 @@
 # Hostinger Docker Manager project: firstcontact-shop (separate from firstcontact-book)
 # Values in ${...} are typed into the project's settings. Never put them in this file.
 services:
+  # Runs once at each start so the shop can write to its folder, then stops.
+  prepare:
+    image: python:3.12-alpine
+    user: root
+    command: chown -R 1000:1000 /data
+    restart: "no"
+    volumes:
+      - /opt/firstcontact-shop-data:/data
+
   shop:
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
     build: https://github.com/simonkrystman/firstcontact-shop.git#main
     restart: always
     environment:
@@ -14,13 +26,10 @@ services:
       R2_BUCKET: ${R2_BUCKET}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     volumes:
-      - data:/data
+      - /opt/firstcontact-shop-data:/data
     labels:
       traefik.enable: "true"
       traefik.http.routers.firstcontact-shop.rule: Host(`firstcontact.12ronnies.com`) && PathPrefix(`/shop`)
       traefik.http.routers.firstcontact-shop.entrypoints: websecure
       traefik.http.routers.firstcontact-shop.tls.certresolver: letsencrypt
       traefik.http.services.firstcontact-shop.loadbalancer.server.port: "8000"
-volumes:
-  data:
-    name: firstcontact-shop-data
