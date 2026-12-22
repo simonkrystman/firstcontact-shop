@@ -29,7 +29,7 @@ REPEAT_CLICK_SECONDS = 60
 SIGNED_URL_SECONDS = 3600
 THANKS_LINK_SECONDS = 3600
 STRIPE_VERSION = "2025-09-30.clover"
-FILE_NAME = "First_Contact_Audiobook.zip"
+FILE_NAME = "First_Contact_Audiobook.mp3"
 CONTACT = "skrystman@12ronnies.com"
 SELLER = ("Twelve Ronnies Ltd, registered in England and Wales, company number 10908275. "
           "Registered office: Chimney Cottage, The Platt, Bucks, HP7 0HX.")
@@ -211,7 +211,7 @@ def file_url():
         env("R2_ACCESS_KEY_ID"), env("R2_SECRET_ACCESS_KEY"), "auto", SIGNED_URL_SECONDS,
         dt.datetime.now(dt.timezone.utc),
         {"response-content-disposition": 'attachment; filename="%s"' % FILE_NAME,
-         "response-content-type": "application/zip"})
+         "response-content-type": "audio/mpeg"})
 
 
 # ---------------------------------------------------------------- orders
@@ -229,7 +229,7 @@ def start_checkout():
         "line_items[0][price_data][unit_amount]": str(PRICE_PENCE),
         "line_items[0][price_data][product_data][name]": TITLE,
         "line_items[0][price_data][product_data][description]":
-            "MP3 download, about 251 MB ZIP. For personal use only.",
+            "Single MP3 download, about 243 MB. For personal use only.",
         "adaptive_pricing[enabled]": "false",
         "branding_settings[display_name]": "Final Horizon Press",
         "client_reference_id": order_id,
@@ -303,7 +303,7 @@ Your download page:
 %(link)s
 
 The link works until %(expires)s, for up to %(max)d downloads.
-The file is a ZIP of MP3 tracks, about 251 MB. It is easiest to download on a computer, unzip, then copy to a phone.
+The file is one MP3 of about 2 hours 48 minutes, about 243 MB, so use Wi-Fi. You can download it on a computer and copy it to a phone, or download it straight to a phone.
 
 Your order
 Reference: %(ref)s
@@ -430,9 +430,9 @@ def buy_body():
 
 def download_body(order):
     left = MAX_DOWNLOADS - order["downloads_used"]
-    return ("<p><strong>First Contact: We Built the Aliens</strong>, audiobook. ZIP of MP3 tracks, about 251 MB.</p>"
+    return ("<p><strong>First Contact: We Built the Aliens</strong>, audiobook. One MP3 of about 2 hours 48 minutes, about 243 MB.</p>"
             "<p>%d of %d downloads left. The link works until %s.</p>%s"
-            "<p>It is easiest to download on a computer, unzip, then copy to a phone. For personal use only.</p>"
+            "<p>It is a large file, so use Wi-Fi. You can download it on a computer and copy it to a phone, or download it straight to a phone. For personal use only.</p>"
             % (left, MAX_DOWNLOADS, when(order["expires_at"]),
                button("/shop/d/" + order["token"], "Download")))
 
